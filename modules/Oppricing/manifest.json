@@ -1,0 +1,11 @@
+{
+  "id": "oppricing",
+  "type": "mod",
+  "name": "Openprovider dynamic pricing",
+  "description": "Review exact net margins and maintain opted-in TLD prices from the selected registrar account.",
+  "version": "0.1.0",
+  "module_api": 1,
+  "requires": { "php": "8.3.0", "extensions": ["bcmath", "curl", "intl"] },
+  "minimum_clientfence_version": "1.0.68",
+  "migrations": "ClientFence\\Mod\\Oppricing\\Migrations"
+}

@@ -1,0 +1,10 @@
+/dist/
+/vendor/
+/.phpunit.cache/
+.env
+.env.*
+*.log
+*.sqlite*
+*.zip
+/config.php
+/cache/

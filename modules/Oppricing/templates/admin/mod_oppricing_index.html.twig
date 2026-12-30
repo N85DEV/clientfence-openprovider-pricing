@@ -1,0 +1,91 @@
+{% extends request.ajax ? "layout_blank.html.twig" : "layout_default.html.twig" %}
+{% set active_menu = 'extensions' %}
+{% block meta_title %}{{ 'Openprovider pricing'|trans }}{% endblock %}
+{% block content %}
+<div id="oppricing" data-token="{{ CSRFToken|e('html_attr') }}"
+    data-endpoint="{{ 'oppricing/dashboard'|api_url(role: 'admin')|e('html_attr') }}">
+    <style nonce="{{ csp_nonce }}">
+        #oppricing { font-variant-numeric: tabular-nums; }
+        #oppricing .op-line { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; }
+        #oppricing .op-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:1rem; }
+        #oppricing .op-stack { display:grid; gap:1rem; min-width:0; }
+        #oppricing [hidden] { display:none !important; }
+        #oppricing .op-value { font-size:1.25rem; font-weight:600; }
+        #oppricing .op-screen { overflow:auto; max-height:62vh; }
+        #oppricing .op-screen th { position:sticky; top:0; background:var(--tblr-bg-surface-secondary,Canvas); z-index:1; }
+        #oppricing .op-screen td { vertical-align:middle; white-space:nowrap; }
+        #oppricing .op-screen td:last-child { white-space:normal; min-width:12rem; }
+        #oppricing .op-secondary { display:block; font-size:.82rem; color:var(--tblr-secondary,currentColor); }
+        #oppricing .op-actions { margin-inline-start:auto; }
+        #oppricing :focus-visible { outline:3px solid var(--tblr-primary,Highlight); outline-offset:3px; }
+        #oppricing summary { cursor:pointer; font-weight:600; }
+        #oppricing dialog { background:var(--tblr-bg-surface,Canvas); color:inherit; padding:1.35rem; width:min(96vw,56rem); max-height:90vh; border:1px solid var(--tblr-border-color,GrayText); border-radius:.7rem; }
+        #oppricing dialog::backdrop { background:rgba(10,16,29,.55); }
+        #oppricing .op-choice { display:inline-flex; align-items:center; gap:.4rem; min-height:2rem; }
+        #oppricing pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:24rem; }
+    </style>
+    <div class="op-stack">
+        <div class="op-line">
+            <div>
+                <h1 class="h2 mb-1">{{ 'Openprovider pricing'|trans }}</h1>
+                <div id="op-account" class="text-secondary"></div>
+            </div>
+            <div class="op-actions op-line">
+                <button type="button" class="btn" id="op-calculator">Calculator</button>
+                <button type="button" class="btn" id="op-config" hidden>Configuration</button>
+                <button type="button" class="btn btn-primary" id="op-sync" hidden>Sync now</button>
+            </div>
+        </div>
+        <div role="status" aria-live="polite" id="op-message">Loading pricing information…</div>
+        <div class="alert alert-warning" id="op-warning" role="alert" hidden></div>
+        <div class="op-grid" id="op-summary"></div>
+        <div class="card">
+            <div class="card-body op-stack">
+                <form class="op-line" id="op-filter">
+                    <label>Search TLD<input class="form-control" name="search" placeholder="Filter extensions" maxlength="253" autocomplete="off"></label>
+                    <label>Operation<select class="form-select" name="operation"><option value="">All operations</option><option value="register">Registration</option><option value="renew">Renewal</option><option value="transfer">Transfer</option></select></label>
+                    <label>Status<select class="form-select" name="status">
+                        <option value="">All assigned</option><option value="pending">Pending</option><option value="review">Review required</option>
+                        <option value="locked">Locked or excluded</option><option value="failed">Failed</option><option value="applied">Applied</option>
+                        <option value="unchanged">Unchanged</option><option value="reverted">Rolled back</option><option value="new">New extensions</option>
+                    </select></label>
+                    <button type="submit" class="btn align-self-end">Filter</button>
+                    <div class="op-actions op-line align-self-end">
+                        <button type="button" class="btn" id="op-history" hidden>Price history</button>
+                        <button type="button" class="btn" id="op-rules" hidden>TLD rules</button>
+                        <button type="button" class="btn" id="op-csv" hidden>Export CSV</button>
+                        <button type="button" class="btn btn-primary" id="op-approve" disabled hidden>Review selected</button>
+                    </div>
+                </form>
+                <div class="op-screen" tabindex="0" role="region" aria-label="Prices and margins">
+                    <table class="table table-vcenter table-striped mb-0">
+                        <caption>Catalogue prices are annual fields in the default currency. Costs are in reseller currency. Change compares the preview with its original price. Fees and profit cover the first offered term. Locked estimates are indicative. Select a TLD to inspect every term.</caption>
+                        <thead><tr>
+                            <th><input type="checkbox" id="op-all" aria-label="Select all eligible rows on this page"></th>
+                            <th scope="col">TLD / action</th><th scope="col">Wholesale / previous</th><th scope="col">FX per base</th>
+                            <th scope="col">Retail / proposed</th><th scope="col">Change</th><th scope="col">Payment / processing</th>
+                            <th scope="col">Net profit</th><th scope="col">Status</th>
+                        </tr></thead>
+                        <tbody id="op-rows"></tbody>
+                    </table>
+                </div>
+                <div class="op-line"><span id="op-page"></span><div class="op-actions op-line">
+                    <button id="op-prev" class="btn" type="button">Previous</button><button id="op-next" class="btn" type="button">Next</button>
+                </div></div>
+            </div>
+        </div>
+    </div>
+    <dialog id="op-dialog" aria-labelledby="op-heading">
+        <div class="op-line mb-3">
+            <h2 id="op-heading" class="h3 mb-0"></h2>
+            <button type="button" id="op-close" class="btn op-actions">Close</button>
+        </div>
+        <div id="op-error" role="alert" class="alert alert-warning" hidden></div>
+        <div class="op-stack" id="op-dialog-body"></div>
+    </dialog>
+    <noscript>JavaScript is required for previews and approvals.</noscript>
+</div>
+<script nonce="{{ csp_nonce }}">
+{% include 'mod_oppricing_script.html.twig' %}
+</script>
+{% endblock %}

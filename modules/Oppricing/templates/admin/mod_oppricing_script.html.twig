@@ -1,0 +1,422 @@
+{% verbatim %}
+(() => {
+    'use strict';
+    const $ = key => document.getElementById('op-' + key);
+    const root = document.getElementById('oppricing');
+    const dialog = $('dialog');
+    const body = $('dialog-body');
+    const names = {register: 'Registration', renew: 'Renewal', transfer: 'Transfer'};
+    const labels = {review: 'Review required', locked: 'Locked', pending: 'Pending', applied: 'Applied',
+        failed: 'Failed', unchanged: 'Unchanged', reverted: 'Rolled back', proposed: 'Proposed', rollback: 'Rolled back'};
+    const fields = {
+        method: ['Method', {margin: 'True net margin', markup: 'Markup on wholesale'}],
+        target: ['Target margin or markup (%)'], fee: ['Payment fee (%)'], payment: ['Fixed payment per transaction'],
+        processing: ['Fixed processing'], basis: ['Processing charged per', {operation:'Operation', domain:'Domain', transaction:'Transaction'}],
+        fee_base: ['Payment fee base', {gross:'Amount including VAT', net:'Amount excluding VAT'}],
+        fee_round: ['Payment fee rounding', {half_up:'Nearest, half up', up:'Round up'}],
+        min_profit: ['Minimum net profit'], max_profit: ['Maximum net profit'],
+        min_margin: ['Minimum margin (%)'], max_margin: ['Maximum margin (%)'],
+        step: ['Round up to increment'], buffer: ['FX buffer (%)'], threshold: ['Review changes over (%)']
+    };
+    const short = value => value == null ? 'N/A' : String(value).replace(/(\.\d{2})0+$/, '$1');
+    const pct = v => v == null ? 'N/A' : short(v) + '%';
+    const currency = (v, code) => v == null ? 'N/A' : short(v) + ' ' + (code || '');
+    const stamp = v => v ? new Date(Number(v) * 1000).toLocaleString() : 'Never';
+    const el = (tag, text, cls) => {
+        const n = document.createElement(tag);
+        if (text != null) n.textContent = text;
+        if (cls) n.className = cls;
+        return n;
+    };
+    let model, query = {page: 1}, syncing = false, viewId = 0;
+    async function api(method, input = {}) {
+        const url = root.dataset.endpoint.replace(/dashboard$/, method);
+        const result = await fetch(url, {method:'POST', credentials:'same-origin', redirect:'error', cache:'no-store',
+            headers:{'X-CSRF-TOKEN':root.dataset.token,'X-Requested-With':'XMLHttpRequest',Accept:'application/json'},
+            body:new URLSearchParams({CSRFToken:root.dataset.token, payload:JSON.stringify(input)})});
+        if (!result.headers.get('content-type')?.includes('json')) throw Error('Check your staff session and reload.');
+        const data = await result.json();
+        if (data.error || !result.ok) throw Error(data.error?.message || 'Pricing request refused.');
+        return data.result;
+    }
+    function error(e) {
+        const dest = dialog.open ? $('error') : $('warning');
+        dest.hidden = false;
+        dest.textContent = e.message || 'Request failed. Refresh to confirm current prices.';
+    }
+    async function perform(fn, button) {
+        if (button) button.disabled = true;
+        $('error').hidden = true;
+        try { await fn(); }
+        catch (e) { error(e); }
+        finally { if (button) button.disabled = false; }
+    }
+    function button(text, handler, primary = false) {
+        const b = el('button', text, primary ? 'btn btn-primary' : 'btn');
+        b.type = 'button';
+        b.addEventListener('click', () => perform(handler, b));
+        return b;
+    }
+    function modal(title) {
+        $('heading').textContent = title;
+        body.replaceChildren();
+        $('error').hidden = true;
+        if (!dialog.open) dialog.showModal();
+        dialog.scrollTop = 0;
+    }
+    function control(parent, label, value, options, inherit = false) {
+        const wrap = el('label',label, 'form-label');
+        const input = el(options ? 'select' : 'input', null, options ? 'form-select mt-1' : 'form-control mt-1');
+        if (options) {
+            if (inherit) input.add(new Option('Inherit',''));
+            for (const [key,name] of Object.entries(options)) input.add(new Option(name,key));
+        } else {
+            input.inputMode = 'decimal';
+            input.autocomplete = 'off';
+            input.maxLength = 25;
+            if (inherit) input.placeholder = 'Inherit';
+        }
+        input.value = value ?? '';
+        wrap.append(input);
+        parent.append(wrap);
+        return input;
+    }
+    function check(parent, label, enabled = false) {
+        const wrap = el('label', null, 'op-choice');
+        const input = el('input');
+        input.type = 'checkbox';
+        input.checked = enabled;
+        wrap.append(input,document.createTextNode(label));
+        parent.append(wrap);
+        return input;
+    }
+    function editors(parent, rules, inherits = false) {
+        const inputs = {};
+        for (const [key,[label,options]] of Object.entries(fields)) {
+            let val = rules[key];
+            if (inherits && val === '' && /^(min|max)_/.test(key)) val = 'none';
+            inputs[key] = control(parent,label,val,options,inherits);
+        }
+        return () => Object.fromEntries(Object.entries(inputs).map(([key,v]) => [key, v.value.trim()]));
+    }
+    function metric(parent, title, value) {
+        const box = el('div', null, 'card card-body');
+        box.append(el('span', title, 'op-secondary'), el('span', value, 'op-value'));
+        parent.append(box);
+    }
+    function pair(tr, a, b) {
+        const td = el('td', a);
+        td.append(el('span', b, 'op-secondary'));
+        tr.append(td);
+    }
+    const selected = () => [...$('rows').querySelectorAll('input:checked')].map(n => n.value);
+    function selection() {
+        const total = $('rows').querySelectorAll('input').length;
+        const count = selected().length;
+        $('all').disabled = !total;
+        $('all').checked = total > 0 && count === total;
+        $('all').indeterminate = count > 0 && count < total;
+        $('approve').textContent = 'Review selected (' + count + ')';
+        $('approve').disabled = !count;
+    }
+    function render() {
+        const {settings:s,permissions:perms,last,counts = {}} = model;
+        const account = model.accounts.find(a => String(a.id) === String(s.account));
+        $('account').textContent = account ? account.name + ' / ' + (s.sandbox ? 'Sandbox' : 'Production') + ' / ' + model.currency : 'Choose a registrar to start';
+        $('warning').textContent = [model.context_warning, last?.message].filter(Boolean).join(' ');
+        $('warning').hidden = !$('warning').textContent;
+        $('message').textContent = !s.account ? 'Open Configuration and select a configured Openprovider account.' :
+            'Last successful sync ' + stamp(model.last_ok) + ' · ' + (last ? 'Run ' + last.id + ' / ' + last.status : 'Sync to refresh this configuration');
+        $('sync').hidden = !perms.sync || !s.account;
+        $('config').hidden = !perms.configure;
+        $('history').hidden = !model.assigned.length;
+        $('rules').hidden = !perms.configure || !model.assigned.length;
+        $('csv').hidden = !perms.export || last?.status !== 'ready';
+        $('approve').hidden = !perms.approve;
+        $('summary').replaceChildren();
+        metric($('summary'),'Operating mode', {off:'Off',review:'Review',automatic:'Automatic'}[s.mode]);
+        metric($('summary'),'Pending',counts.pending || 0);
+        metric($('summary'),'Review or failure',Number(counts.review || 0) + Number(counts.failed || 0));
+        metric($('summary'),'Applied',counts.applied || 0);
+        $('rows').replaceChildren();
+        for (const row of model.rows) {
+            const tr = el('tr');
+            const select = el('td');
+            if (model.eligible && perms.approve && row.approvable) {
+                const box = el('input');
+                box.type = 'checkbox';
+                box.value = row.id;
+                box.setAttribute('aria-label','Select ' + row.tld + ' ' + names[row.operation]);
+                box.onchange = selection;
+                select.append(box);
+            }
+            const title = el('td');
+            if (row.id) {
+                const b = button(row.tld,() => history(row.tld));
+                b.className = 'btn btn-link p-0';
+                title.append(b);
+            } else title.textContent = row.tld;
+            title.append(el('span', names[row.operation] + (row.years ? ' / ' + row.years + 'y' : ''), 'op-secondary'));
+            tr.append(select,title);
+            pair(tr,currency(row.cost,row.cost_currency) + (row.cost_years > 1 ? ' / ' + row.cost_years + 'y' : ''),currency(row.previous_cost,row.previous_currency));
+            tr.append(el('td', short(row.rate)));
+            pair(tr, short(row.current), short(row.new));
+            pair(tr, short(row.delta), pct(row.percent));
+            pair(tr, short(row.payment), short(row.processing));
+            pair(tr, short(row.profit), pct(row.margin));
+            pair(tr, labels[row.status], row.reason || '');
+            $('rows').append(tr);
+        }
+        if (!model.rows.length) {
+            const tr = el('tr');
+            const td = el('td', last?.status === 'ready' ? 'No matching prices.' : 'Complete a sync to see the latest proposals.');
+            td.colSpan = 9;
+            tr.append(td);
+            $('rows').append(tr);
+        }
+        $('page').textContent = 'Page ' + model.page + ' of ' + Math.max(1,Math.ceil(model.total / 50)) + ' · ' + model.total + (query.status === 'new' ? ' extensions' : ' operations');
+        $('prev').disabled = model.page <= 1;
+        $('next').disabled = model.page * 50 >= model.total;
+        selection();
+    }
+    async function reload(page = 1) {
+        const id = ++viewId;
+        query = {...Object.fromEntries(new FormData($('filter'))),page};
+        const response = await api('dashboard',query);
+        if (viewId !== id) return;
+        model = response;
+        render();
+    }
+    async function save(input) {
+        await api('configure',{...input,revision:model.settings.revision});
+        dialog.close();
+        await reload();
+    }
+    function config() {
+        modal('Pricing configuration');
+        const s = model.settings;
+        const grid = el('div',null,'op-grid');
+        const accounts = {'':'Select Openprovider'};
+        for (const a of model.accounts) accounts[a.id] = a.name + ' (#' + a.id + ', ' + (Number(a.test_mode) ? 'Sandbox' : 'Production') + ')';
+        const account = control(grid,'Registrar account',s.account || '',accounts);
+        const modes = {off:'Off',review:'Review'};
+        if (model.permissions.automate) modes.automatic = 'Automatic';
+        const mode = control(grid,'Scheduled pricing',s.mode,modes);
+        body.append(grid,el('p','Use separate registrar records for each environment. Switching accounts or base currency clears enrolments. Check every fixed amount before saving. Turn native scheduled price sync off first. Amounts are in ' + model.currency + '.'));
+        if (s.base && s.base !== model.currency) {
+            body.append(el('p','Default currency changed from ' + s.base + ' to ' + model.currency +
+                '. Re-enter monetary values in the new currency and save in Review.', 'alert alert-warning'));
+        }
+        const rules = el('div',null,'op-grid');
+        const read = editors(rules,s.rules);
+        const impact = el('div',null,'alert alert-warning');
+        impact.append(el('p',model.impact));
+        const agree = check(impact,'I understand and authorise automatic daily changes.');
+        mode.onchange = () => { impact.hidden = mode.value !== 'automatic'; agree.checked = false; };
+        mode.onchange();
+        body.append(rules,el('p','Leave optional minimums and maximums empty to omit them. The catalogue models one operation per payment. Use the calculator to check grouped payments.'),impact);
+        const actions = el('div',null,'op-line');
+        actions.append(button('Save configuration',async () => {
+            const a = model.accounts.find(a => String(a.id) === account.value);
+            if (!a) throw Error('Configure an Openprovider registrar in ClientFence first.');
+            await save({kind:'global', account:a.id,sandbox:Boolean(Number(a.test_mode)),mode:mode.value,impact:agree.checked,rules:read()});
+        },true),button('Switch off',() => save({kind:'stop'})));
+        body.append(actions);
+    }
+    function rules(name = '') {
+        modal('TLD scope and overrides');
+        const s = model.settings;
+        const selectors = el('div',null,'op-grid');
+        const tld = control(selectors,'Assigned extension',name || model.assigned[0],Object.fromEntries(model.assigned.map(n => [n,n])));
+        const op = control(selectors,'Override pricing for','all',{all:'All operations',...names});
+        const flags = el('div',null,'op-line');
+        const grid = el('div',null,'op-grid');
+        const form = {};
+        let read;
+        function fillRules() {
+            grid.replaceChildren();
+            read = editors(grid,s.tlds[tld.value]?.[op.value] || {},true);
+        }
+        function reset() {
+            const current = s.tlds[tld.value] || {};
+            flags.replaceChildren();
+            for (const [key,label] of Object.entries(names)) form[key] = check(flags,label,current.opt?.includes(key));
+            for (const [key,label] of Object.entries({paused:'Pause',locked:'Lock prices',excluded:'Exclude'})) form[key] = check(flags,label,current[key]);
+            fillRules();
+        }
+        tld.onchange = reset;
+        op.onchange = fillRules;
+        reset();
+        body.append(selectors,el('strong','Opt in to operations and set TLD controls'),flags,
+            el('p','Renewal enrolment checks existing names with the selected registrar via read-only price queries. Blank values inherit. Type none to remove an inherited cap or minimum. Save each override before switching. Changes return Automatic to Review.'),grid,
+            button('Save TLD rules', () => save({kind:'tld',tld:tld.value,tld_id:model.assignment_ids[tld.value],operation:op.value,rules:read(),
+                opt:Object.keys(names).filter(key => form[key].checked),paused:form.paused.checked,
+                locked:form.locked.checked,excluded:form.excluded.checked}),true));
+    }
+    function calculator() {
+        if (!model) return;
+        modal('Live pricing calculator');
+        const grid = el('div',null,'op-grid');
+        const cost = control(grid,'Total wholesale cost','');
+        const fx = control(grid,'FX units per base unit','');
+        const tax = control(grid,'VAT on fee base (%)',model.tax);
+        const domains = control(grid,'Domains per transaction','1');
+        const operations = control(grid,'Operations per transaction','1');
+        const read = editors(grid,model.settings.rules);
+        const result = el('div',null,'alert alert-info');
+        result.setAttribute('aria-live','polite');
+        body.append(el('p','One payment. Enter the total cost of all operations. Leave FX empty for the same currency. VAT is excluded from net revenue. This simulation never saves.'),result,grid);
+        let timer, sequence = 0;
+        function update() {
+            clearTimeout(timer);
+            const id = ++sequence;
+            result.textContent = cost.value ? 'Calculating…' : 'Enter a positive wholesale amount.';
+            if (!cost.value) return;
+            timer = setTimeout(async () => {
+                try {
+                    const q = await api('calculate',{cost:cost.value,fx:fx.value || null,tax:tax.value,
+                        domains:domains.value,operations:operations.value,rules:read()});
+                    if (sequence === id) result.textContent = ['Sale ' + currency(q.price,model.currency),'Payment fee ' + q.payment,
+                        'Processing ' + q.processing,'VAT ' + q.tax,'Profit ' + q.profit + ' (' + pct(q.margin) + ')',q.reason].filter(Boolean).join(' · ');
+                } catch (e) { if (sequence === id) result.textContent = e.message; }
+            },350);
+        }
+        grid.oninput = update;
+        update();
+        cost.focus();
+    }
+    function termTable(parent, title, calculation, code) {
+        const lines = Object.entries(calculation?.by_year || {});
+        if (!lines.length) return;
+        const region = el('div',null,'op-screen');
+        region.tabIndex = 0;
+        region.setAttribute('role','region');
+        region.setAttribute('aria-label',title);
+        const table = el('table',null,'table table-vcenter mb-2');
+        const caption = el('caption',title + ' in ' + code);
+        caption.className = 'caption-top';
+        const heading = el('tr');
+        for (const text of ['Years','Sale','VAT','Payment','Processing','Profit','Margin','Checks']) {
+            const th = el('th',text);
+            th.scope = 'col';
+            heading.append(th);
+        }
+        table.append(caption);
+        table.createTHead().append(heading);
+        const rows = table.createTBody();
+        for (const [year,term] of lines) {
+            const tr = el('tr');
+            const check = term.reason || term.exempt?.reason || (term.below_cost ? 'Below cost' : 'Within limits');
+            const risk = term.below_cost || term.reason || term.exempt?.reason;
+            for (const value of [year,short(term.price),short(term.tax),short(term.payment),short(term.processing),
+                short(term.profit),pct(term.margin)]) tr.append(el('td',value));
+            tr.append(el('td',check,risk ? 'text-danger fw-bold' : ''));
+            rows.append(tr);
+        }
+        region.append(table);
+        parent.append(region);
+        if (calculation.registration_impact?.by_year) {
+            termTable(parent,'Affected registration totals',calculation.registration_impact,code);
+        }
+    }
+    async function history(name,before) {
+        const events = await api('history',{tld:name,before});
+        modal('Price history for ' + name);
+        const controls = el('div',null,'op-line');
+        const select = control(controls,'Assigned extension',name,Object.fromEntries(model.assigned.map(n => [n,n])));
+        select.onchange = () => perform(() => history(select.value));
+        if (model.permissions.configure) controls.append(button('Edit overrides or pause', () => rules(name)));
+        body.append(controls);
+        for (const event of events) {
+            const section = el('details',null,'card card-body');
+            const snap = event.snapshot, d = event.detail;
+            section.append(el('summary',[stamp(event.occurred),names[event.operation],labels[event.action],
+                short(d.old) + ' to ' + short(d.new),event.actor].join(' · ')));
+            section.append(el('p',snap.reason || 'Cost checked ' + stamp(snap.observed)));
+            if (event.action === 'applied' && event.status === 'applied' && model.permissions.rollback) {
+                section.append(button('Preview rollback', () => reverse(event.id)));
+            }
+            const calculation = d.calculation || d.risk || snap.calculation;
+            const code = d.currency || snap.currency || model.currency;
+            section.append(el('p','Wholesale ' + currency(snap.cost?.amount,snap.cost?.currency) +
+                ' · Catalogue field ' + currency(d.new,code)));
+            termTable(section,'Term totals',calculation,code);
+            const evidence = el('details');
+            evidence.append(el('summary','Calculation evidence'),el('pre',JSON.stringify({cost:snap.cost, quotes:snap.quotes,
+                rate:snap.exchange,terms:snap.terms,calculation,rule:snap.rule},null,2)));
+            section.append(evidence);
+            body.append(section);
+        }
+        if (!events.length) body.append(el('p','No earlier events.'));
+        if (events.length === 50) body.append(button('Older events',() => history(name,events[49].id)));
+    }
+    async function reverse(event) {
+        const q = await api('rollback_preview',{event});
+        modal('Rollback preview');
+        if (model.settings.mode === 'automatic') body.append(el('p','The next scheduled run can reapply pricing. Pause this TLD after rollback to keep the restored price.'));
+        body.append(el('p',[q.tld,names[q.operation],short(q.old) + ' to ' + currency(q.new,q.currency)].join(' · ')),
+            el('p',q.risk.reason || 'Within the current limits.',q.risk.reason ? 'alert alert-warning' : 'alert alert-info'));
+        termTable(body,'After rollback',q.risk,q.currency);
+        if (!q.risk.reason) body.append(button('Confirm rollback',async () => {
+            await api('rollback',{event,confirmation:q.confirmation});
+            dialog.close();
+            await reload();
+        },true));
+    }
+    function approve() {
+        const ids = selected();
+        if (!ids.length) return;
+        modal('Approve ' + ids.length + ' price changes');
+        body.append(el('p',model.impact));
+        for (const row of model.rows.filter(r => ids.includes(String(r.id)))) {
+            body.append(el('strong',[row.tld,names[row.operation],short(row.old) + ' to ' + currency(row.new,row.currency),
+                pct(row.percent),row.reason].filter(Boolean).join(' · ')));
+        }
+        body.append(button('Apply these prices',async () => {
+            await api('approve',{ids});
+            dialog.close();
+            await reload(query.page);
+        },true));
+    }
+    $('close').onclick = () => dialog.close();
+    $('history').onclick = () => perform(() => history(model.assigned[0]),$('history'));
+    $('config').onclick = config;
+    $('rules').onclick = () => rules();
+    $('calculator').onclick = calculator;
+    $('filter').onsubmit = e => { e.preventDefault(); perform(() => reload()); };
+    $('prev').onclick = () => perform(() => reload(model.page - 1));
+    $('next').onclick = () => perform(() => reload(model.page + 1));
+    $('all').onchange = () => {
+        for (const input of $('rows').querySelectorAll('input')) input.checked = $('all').checked;
+        selection();
+    };
+    $('approve').onclick = approve;
+    $('csv').onclick = () => perform(async () => {
+        const content = await api('export',query);
+        const a = el('a');
+        a.href = URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));
+        a.download = 'openprovider-pricing.csv';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href),1000);
+    },$('csv'));
+    $('sync').onclick = () => perform(async () => {
+        if (syncing) return;
+        syncing = true;
+        try {
+            let run, failure;
+            const revision = model.settings.revision;
+            $('message').textContent = 'Requesting current account prices…';
+            do {
+                const progress = await api('sync',{revision,run});
+                if (progress.status === 'failed') failure = progress.message;
+                if (!['fetching','pricing'].includes(progress.status)) break;
+                run = progress.run;
+                $('message').textContent = 'Run ' + run + ' · ' + progress.status + ' · ' + progress.cursor + ' of ' + progress.total;
+            } while (run);
+            await reload();
+            if (failure) throw Error(failure);
+        } finally { syncing = false; }
+    },$('sync'));
+    perform(() => reload());
+})();
+{% endverbatim %}
