@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Identify N85 DEV as the module author and link to the project.
+- Expose ClientFence’s native Settings entry, opening the existing configuration dialog only for staff with the existing configure and TLD-management authority.
+- Add the native manage_settings permission for navigation; it does not bypass configure, approval or automation controls. No pricing calculations, registrar calls or price-write paths changed. Upgrading retains the existing safe reauthorisation behaviour.
+
 ## 0.1.0
 
 - Added a standalone ClientFence staff module, native migration steps, fine-grained permissions, scheduled hook, encrypted account selection, dashboard and calculator.

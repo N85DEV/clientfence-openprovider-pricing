@@ -9,6 +9,7 @@ Grant native module access and `oppricing.view` to every staff member who needs 
 | `view` | Read the dashboard, price history and simulated results | Keep to staff authorised to see reseller costs |
 | `export` | Export filtered private results | `view` |
 | `sync` | Start or resume a manual read | `view` and `servicedomain.manage_tlds` |
+| `manage_settings` | Open the native Extensions Settings entry | Native module access; separate configure permission still needed to edit |
 | `configure` | Select a registrar, save rules and stop scheduling | `view` and `servicedomain.manage_tlds` |
 | `automate` | Enable unattended application | `configure`, `view`, `servicedomain.manage_tlds` and explicit impact confirmation |
 | `approve` | Approve eligible rows, including change-threshold exceptions | `view` and `servicedomain.manage_tlds` |

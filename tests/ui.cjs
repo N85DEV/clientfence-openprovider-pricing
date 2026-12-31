@@ -13,6 +13,8 @@ const doc = w.document;
 const root = doc.getElementById('oppricing');
 root.dataset.endpoint = '/api/admin/oppricing/dashboard';
 root.dataset.token = 'synthetic';
+const settingsEntry = process.env.OPPRICING_UI_SETTINGS || '';
+root.dataset.openConfig = settingsEntry ? '1' : '0';
 const $ = key => doc.getElementById('op-' + key);
 $('dialog').showModal = function () { this.open = true; };
 $('dialog').close = function () { this.open = false; };
@@ -25,6 +27,7 @@ const model = {
     impact:'Existing renewals can change.',currency:'GBP',tax:'0',assigned:['.example'],assignment_ids:{'.example':9},rows:[example],page:1,total:1,
     last:{id:1,status:'ready'},counts:{pending:1},eligible:true
 };
+if (settingsEntry === 'denied') model.permissions.configure=false;
 const respond = {
     dashboard:model,configure:true,approve:1,sync:{status:'ready'},calculate:{price:'13.50',profit:'1.46',margin:'10.81',payment:'0.54',processing:'1.50'},
     history:[{action:'applied',status:'applied',snapshot:{cost:{amount:example.cost,currency:'GBP'},calculation:{by_year:{1:example}}},operation:'register',actor:'staff:1',detail:example,id:8}],
@@ -47,6 +50,19 @@ const action = name => [...$('dialog-body').querySelectorAll('button')].find(n =
 (async () => {
     new w.Function(read('script').replace(/{%[^%]+%}/g,''))();
     await wait(10);
+    if (settingsEntry === 'allowed') {
+        assert.equal($('dialog').open,true);
+        assert.equal($('heading').textContent,'Pricing configuration');
+        assert.deepEqual(calls.map(c=>c[0]),['dashboard']);
+        await click($('close'));
+    } else if (settingsEntry === 'denied') {
+        assert.equal($('dialog').open,false);
+        assert.equal($('config').hidden,true);
+        assert.match($('message').textContent,/requires the module configure/);
+        assert.deepEqual(calls.map(c=>c[0]),['dashboard']);
+        console.log('PASS native settings entry cannot open configuration without existing permission or submit writes');
+        w.close();return;
+    } else assert.equal($('dialog').open,false);
     assert.equal($('rows').querySelectorAll('tr').length,1);
     assert.equal(root.querySelectorAll('img').length,0);
     assert.ok($('rows').textContent.includes('10.81%'));

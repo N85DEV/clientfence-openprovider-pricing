@@ -3,9 +3,20 @@
   "type": "mod",
   "name": "Openprovider dynamic pricing",
   "description": "Review exact net margins and maintain opted-in TLD prices from the selected registrar account.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "module_api": 1,
-  "requires": { "php": "8.3.0", "extensions": ["bcmath", "curl", "intl"] },
+  "requires": {
+    "php": "8.3.0",
+    "extensions": [
+      "bcmath",
+      "curl",
+      "intl"
+    ]
+  },
   "minimum_clientfence_version": "1.0.68",
-  "migrations": "ClientFence\\Mod\\Oppricing\\Migrations"
+  "migrations": "ClientFence\\Mod\\Oppricing\\Migrations",
+  "author": "N85 DEV",
+  "author_url": "https://n85.dev/",
+  "homepage_url": "https://github.com/N85DEV/clientfence-openprovider-pricing",
+  "project_url": "https://github.com/N85DEV/clientfence-openprovider-pricing"
 }

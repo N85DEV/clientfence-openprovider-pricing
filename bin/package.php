@@ -22,6 +22,7 @@ $files = [
     'Engine.php', 'Host.php', 'Migrations.php', 'Planner.php', 'Policy.php', 'Provider.php', 'Renewals.php',
     'RetryLater.php', 'Scan.php', 'Service.php', 'Store.php', 'manifest.json',
     'templates/admin/mod_oppricing_index.html.twig', 'templates/admin/mod_oppricing_script.html.twig',
+    'templates/admin/mod_oppricing_settings.html.twig',
     'templates/email/mod_oppricing_alert.html.twig',
 ];
 $paths = array_map(static fn ($path) => $module . $path, $files);

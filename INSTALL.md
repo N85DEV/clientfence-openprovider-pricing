@@ -4,12 +4,12 @@ Start on a private test site. Activation starts the module in **Review** without
 
 ## Download
 
-Use the [v0.1.0 release](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/tag/v0.1.0). Save these two files in the same local folder outside the web root.
+Use the [v0.1.1 release](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/tag/v0.1.1). Save these two files in the same local folder outside the web root.
 
-- [Oppricing-0.1.0.zip](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/Oppricing-0.1.0.zip) is the installer.
-- [SHA256SUMS](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/SHA256SUMS) lists the release file hashes.
+- [Oppricing-0.1.1.zip](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/Oppricing-0.1.1.zip) is the installer.
+- [SHA256SUMS](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/SHA256SUMS) lists the release file hashes.
 
-The [developer archive](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/clientfence-openprovider-pricing-0.1.0-source.zip) contains tests, documentation and the build script. GitHub also offers source snapshots. Only the installer belongs in the application. An administrator using the prebuilt ZIP needs no Composer or Node.js build.
+The [developer archive](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/clientfence-openprovider-pricing-0.1.1-source.zip) contains tests, documentation and the build script. GitHub also offers source snapshots. Only the installer belongs in the application. An administrator using the prebuilt ZIP needs no Composer or Node.js build.
 
 ## Prerequisites
 
@@ -28,20 +28,20 @@ Verify the exact installer entry against a checksum obtained from the official r
 
 ```sh
 grep '  Oppricing-0\.1\.0\.zip$' SHA256SUMS | sha256sum --check -
-unzip -Z1 Oppricing-0.1.0.zip
+unzip -Z1 Oppricing-0.1.1.zip
 ```
 
 **macOS**
 
 ```sh
 grep '  Oppricing-0\.1\.0\.zip$' SHA256SUMS | shasum -a 256 --check
-unzip -Z1 Oppricing-0.1.0.zip
+unzip -Z1 Oppricing-0.1.1.zip
 ```
 
 **Windows PowerShell**
 
 ```powershell
-$zip = 'Oppricing-0.1.0.zip'
+$zip = 'Oppricing-0.1.1.zip'
 $line = @(Get-Content -LiteralPath '.\SHA256SUMS' | Where-Object { $_ -match '^[0-9a-f]{64}  Oppricing-0\.1\.0\.zip$' })
 if ($line.Count -ne 1 -or (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $line[0].Substring(0, 64)) {
     throw 'Installer checksum missing or incorrect.'
@@ -66,7 +66,7 @@ Set `CLIENTFENCE_ROOT` to the absolute path of your test installation. From the 
     test -f "$CLIENTFENCE_ROOT/load.php"
     test -d "$CLIENTFENCE_ROOT/modules"
     test ! -e "$CLIENTFENCE_ROOT/modules/Oppricing"
-    unzip -n Oppricing-0.1.0.zip -d "$CLIENTFENCE_ROOT"
+    unzip -n Oppricing-0.1.1.zip -d "$CLIENTFENCE_ROOT"
     test -f "$CLIENTFENCE_ROOT/modules/Oppricing/manifest.json"
     echo 'Module files are in place.'
 )

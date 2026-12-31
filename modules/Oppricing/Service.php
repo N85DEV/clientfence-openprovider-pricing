@@ -24,6 +24,7 @@ final class Service implements \ClientFence\InjectionAwareInterface
         foreach ([
             'view' => 'View wholesale costs, margins, history and calculator',
             'configure' => 'Configure rules, scope and operating mode',
+            'manage_settings' => 'Open the native pricing Settings page (requires separate configure permission to edit rules)',
             'sync' => 'Request a read-only registrar price refresh',
             'approve' => 'Approve eligible price changes including threshold exceptions',
             'automate' => 'Authorise unattended catalogue writes',

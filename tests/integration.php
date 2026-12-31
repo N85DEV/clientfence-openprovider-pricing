@@ -56,12 +56,12 @@ $mail = new class {
     }
 };
 $di['mod_service'] = $di->protect(static fn ($name, $sub = '') => strtolower($name) === 'email' ? $mail : $services($name, $sub));
-foreach (['manager', 'restricted', 'analyst', 'operator'] as $user) {
+foreach (['manager', 'restricted', 'analyst', 'operator', 'settings_navigator'] as $user) {
     $db->insert('admin', ['name' => $user, 'email' => $user . '@example.invalid', 'status' => 'active',
         'pass' => password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), 'created_at' => date('Y-m-d H:i:s')]);
 }
 $db->insert('admin_group_member', ['admin_id' => 1, 'admin_group_id' => 1, 'created_at' => date('Y-m-d H:i:s')]);
-foreach ([3 => ['view' => true], 4 => ['view' => true, 'sync' => true, 'configure' => true, 'automate' => true]] as $id => $permissions) {
+foreach ([3 => ['view' => true], 4 => ['view' => true, 'sync' => true, 'configure' => true, 'automate' => true], 5 => ['view' => true, 'manage_settings' => true]] as $id => $permissions) {
     $db->insert('admin_group', ['name' => 'Fixture ' . $id,
         'permissions' => Store::encode(['oppricing' => ['access' => true] + $permissions])]);
     $db->insert('admin_group_member', ['admin_id' => $id, 'admin_group_id' => $db->lastInsertId(), 'created_at' => date('Y-m-d H:i:s')]);
@@ -84,6 +84,14 @@ $services('hook')->batchConnect();
 $activate = ['type' => 'mod', 'id' => 'oppricing'];
 $dispatch('extension_activate', $activate);
 $t->same(true, $ext->isExtensionActive('mod', 'oppricing'), 'native activation');
+$nativeModule = $di['mod']('oppricing');
+$t->same('N85 DEV', $nativeModule->getManifest()['author'], 'native author attribution');
+$t->same('https://n85.dev/', $nativeModule->getManifest()['author_url'], 'native author URL');
+$t->same(true, $nativeModule->hasSettingsPage(), 'native settings entry');
+$t->same(true, isset($ext->getSpecificModulePermissions('oppricing')['manage_settings']), 'native settings permission');
+$ext->hasManagePermission('oppricing');
+$t->same(true, true, 'super admin reaches native settings');
+
 $t->same(2, (int) $db->fetchOne("SELECT value FROM setting WHERE param='migrations_oppricing'"), 'native migration');
 $listeners = static fn () => (int) $db->fetchOne("SELECT COUNT(*) FROM extension_meta WHERE extension='mod_hook' AND rel_id='oppricing' AND meta_value='onAfterAdminCronRun'");
 $t->same(1, $listeners(), 'native cron discovery');
@@ -127,6 +135,11 @@ $t->same(false, $store->host->mayAutomate(4), 'automate without native manage_tl
 $t->rejects(fn () => $di['api_dispatcher']->dispatch($operator, 'oppricing_sync', ['payload' => '{"revision":1}']),
     'requires native manage_tlds', ClientFence\InformationException::class);
 $t->rejects(fn () => $call('dashboard'), 'identity mismatch', ClientFence\InformationException::class);
+$di['session']->set('admin', ['id' => 5]);
+$settingsNav = $di['db']->load('Admin', 5);
+$navDashboard = $di['api_dispatcher']->dispatch($settingsNav, 'oppricing_dashboard', []);
+$t->same(false, $navDashboard['permissions']['configure'], 'native settings permission does not confer configure');
+$t->rejects(fn () => $di['api_dispatcher']->dispatch($settingsNav, 'oppricing_configure', ['payload' => '{}']), 'native settings navigation cannot write rules', ClientFence\InformationException::class);
 $di['session']->set('admin', ['id' => 1]);
 $t->same(false, class_exists('ClientFence\Mod\Oppricing\Api\Client'), 'no client API');
 $t->same(false, class_exists('ClientFence\Mod\Oppricing\Api\Guest'), 'no guest API');

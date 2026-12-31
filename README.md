@@ -2,17 +2,17 @@
 
 Set registration, renewal and transfer prices from your own Openprovider wholesale costs. The extension calculates net margin after payment fees and processing costs. Staff can review each recommendation, approve selected changes or enable daily updates for individual TLD operations.
 
-**Version 0.1.0 starts in Review.** No registrar is selected and no operations are enrolled. The extension has no Openprovider domain transaction functions. It never activates a TLD or changes an invoice.
+**Version 0.1.1 starts in Review.** No registrar is selected and no operations are enrolled. The extension has no Openprovider domain transaction functions. It never activates a TLD or changes an invoice.
 
 ## Download
 
-**[Download the installer ZIP](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/Oppricing-0.1.0.zip)** · [SHA-256 checksums](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/SHA256SUMS) · [Release notes](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/tag/v0.1.0)
+**[Download the installer ZIP](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/Oppricing-0.1.1.zip)** · [SHA-256 checksums](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/SHA256SUMS) · [Release notes](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/tag/v0.1.1)
 
 | File | Who needs it |
 | --- | --- |
-| [Oppricing-0.1.0.zip](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/Oppricing-0.1.0.zip) | Administrators. Extract at the ClientFence root. The archive contains only `modules/Oppricing/`. |
-| [Source archive](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/clientfence-openprovider-pricing-0.1.0-source.zip) | Developers. Includes the source, documentation, build script and tests. Keep outside the web root. |
-| [SHA256SUMS](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.0/SHA256SUMS) | Anyone verifying the two packaged downloads. GitHub's automatically generated source snapshots use different checksums. |
+| [Oppricing-0.1.1.zip](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/Oppricing-0.1.1.zip) | Administrators. Extract at the ClientFence root. The archive contains only `modules/Oppricing/`. |
+| [Source archive](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/clientfence-openprovider-pricing-0.1.1-source.zip) | Developers. Includes the source, documentation, build script and tests. Keep outside the web root. |
+| [SHA256SUMS](https://github.com/N85DEV/clientfence-openprovider-pricing/releases/download/v0.1.1/SHA256SUMS) | Anyone verifying the two packaged downloads. GitHub's automatically generated source snapshots use different checksums. |
 
 ## Before you install
 
@@ -26,7 +26,7 @@ Set registration, renewal and transfer prices from your own Openprovider wholesa
 1. [Verify the ZIP and extract it](INSTALL.md#verify-and-extract). Check for `modules/Oppricing/manifest.json` under the folder containing your existing `modules` directory.
 2. In **Extensions > Overview**, activate **Openprovider dynamic pricing**. Grant the required [staff permissions](CONFIGURATION.md#authority).
 3. Open **Domain Registration > Registrars** and check the chosen account's **Test Mode**. Under **TLDs and prices**, set native scheduled pricing to **Off** for this registrar. Leave the regular ClientFence cron running.
-4. Open **Extensions > Openprovider pricing > Configuration**. Select that registrar, keep **Review** and enter your actual fees, margin, rounding and change threshold. Save.
+4. Open the **Settings** (cog) link beside Openprovider dynamic pricing or **Extensions > Openprovider pricing > Configuration**. Select that registrar, keep **Review** and enter your actual fees, margin, rounding and change threshold. Save.
 5. Choose **Sync now**. Check the displayed account, environment, currency and timestamp. Use **TLD rules** to opt in one assigned test TLD and select the operations you want. Sync again.
 6. Inspect the original and proposed prices, fee breakdown, profit and any warnings. The preview alone does not update prices. [Complete the first dry run](INSTALL.md#first-dry-run) before approving changes.
 

@@ -417,6 +417,14 @@
             if (failure) throw Error(failure);
         } finally { syncing = false; }
     },$('sync'));
-    perform(() => reload());
+    perform(async () => {
+        await reload();
+        // Native extension Settings is a navigation entry only. Existing server-side
+        // configure, TLD management and automatic application permissions still apply.
+        if (root.dataset.openConfig === '1') {
+            if (model.permissions.configure) config();
+            else $('message').textContent = 'Pricing configuration requires the module configure and TLD management permissions.';
+        }
+    });
 })();
 {% endverbatim %}

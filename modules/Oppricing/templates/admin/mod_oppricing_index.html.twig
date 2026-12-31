@@ -3,6 +3,7 @@
 {% block meta_title %}{{ 'Openprovider pricing'|trans }}{% endblock %}
 {% block content %}
 <div id="oppricing" data-token="{{ CSRFToken|e('html_attr') }}"
+    data-open-config="{{ oppricing_open_settings|default(false) ? '1' : '0' }}"
     data-endpoint="{{ 'oppricing/dashboard'|api_url(role: 'admin')|e('html_attr') }}">
     <style nonce="{{ csp_nonce }}">
         #oppricing { font-variant-numeric: tabular-nums; }
