@@ -8,13 +8,19 @@ use Doctrine\DBAL\Connection;
 
 /**
  * A standard-name quote alone cannot rule out premium renewals. Stream the existing names to
- * the owning account's price endpoint. Persist only progress, an aggregate change check and risk.
+ * the owning account's price endpoint. Persist only progress, a keyed aggregate change check and risk.
  */
 final class Renewals
 {
     private const SOURCE = 'SELECT id,sld,tld_registrar_id,period FROM service_domain WHERE tld IN (?,?)';
 
-    public static function advance(Connection $db, Provider $provider, array $tld, array &$evidence): bool
+    public static function advance(
+        Connection $db,
+        Provider $provider,
+        array $tld,
+        array &$evidence,
+        #[\SensitiveParameter] string $key,
+    ): bool
     {
         $state = $evidence['portfolio'] ?? ['after' => 0, 'digest' => '', 'checked' => 0, 'reason' => '', 'done' => false];
         if ($state['done']) {
@@ -42,7 +48,7 @@ final class Renewals
                 ++$state['checked'];
             }
             $state['after'] = (int) $row['id'];
-            $state['digest'] = self::digest($state['digest'], $row);
+            $state['digest'] = self::digest($key, $state['digest'], $row);
             $state['done'] = $state['reason'] !== '';
         }
         $evidence['portfolio'] = $state;
@@ -55,7 +61,7 @@ final class Renewals
         return preg_match('/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/D', $sld) === 1;
     }
 
-    public static function verify(Connection $db, string $name, array $quotes): void
+    public static function verify(Connection $db, string $name, array $quotes, #[\SensitiveParameter] string $key): void
     {
         $state = $quotes['portfolio'] ?? [];
         if (empty($state['done']) || $state['reason'] !== '') {
@@ -63,15 +69,19 @@ final class Renewals
         }
         $digest = '';
         foreach ($db->iterateAssociative(self::SOURCE . ' ORDER BY id FOR UPDATE', [$name, substr($name, 1)]) as $row) {
-            $digest = self::digest($digest, $row);
+            $digest = self::digest($key, $digest, $row);
         }
         if (!hash_equals($digest, $state['digest'])) {
             throw new \InvalidArgumentException('Renewal inventory changed. Recheck prices.');
         }
     }
 
-    private static function digest(string $prior, #[\SensitiveParameter] array $row): string
+    private static function digest(
+        #[\SensitiveParameter] string $key,
+        string $prior,
+        #[\SensitiveParameter] array $row,
+    ): string
     {
-        return hash('sha256', $prior . Store::encode($row));
+        return hash_hmac('sha256', $prior . Store::encode($row), $key);
     }
 }

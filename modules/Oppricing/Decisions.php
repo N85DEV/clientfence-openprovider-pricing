@@ -62,7 +62,7 @@ final class Decisions
                     || Policy::lock($current, $s, $op) !== '') {
                     throw new \InvalidArgumentException('TLD changed since preview. Refresh prices and review again.');
                 }
-                $this->evidence($p, $context);
+                $this->evidence($p, $context, $s['scope']);
                 $target[Catalogue::FIELDS[$op]] = $p['new'];
             }
             foreach ($group as $op => $decision) {
@@ -99,10 +99,10 @@ final class Decisions
         return [$s, $run, $context];
     }
 
-    private function evidence(array $p, array $context): void
+    private function evidence(array $p, array $context, #[\SensitiveParameter] string $renewalKey): void
     {
         if ($p['operation'] === 'renew') {
-            Renewals::verify($this->store->db, $p['tld']['tld'], $p['quotes']);
+            Renewals::verify($this->store->db, $p['tld']['tld'], $p['quotes'], $renewalKey);
         }
         if (empty($p['terms']) || !Policy::fresh($p['observed'], time())
             || $p['currency'] !== $context['currency'] || $p['tax'] !== $context['tax']
@@ -160,7 +160,7 @@ final class Decisions
             if ((int) $latestEvent !== $event) {
                 throw new \InvalidArgumentException('A newer decision supersedes this event.');
             }
-            $this->evidence($p, $context);
+            $this->evidence($p, $context, $s['scope']);
             $fresh = Planner::propose($op, $current, $s, $context, $p['item'], $p['quotes'], $p['observed'], time());
             if (empty($fresh['terms'])) {
                 throw new \InvalidArgumentException('No safe terms for a rollback.');

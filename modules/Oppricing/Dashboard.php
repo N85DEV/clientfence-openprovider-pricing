@@ -164,10 +164,19 @@ final class Dashboard
         );
         foreach ($rows as &$row) {
             $row['detail'] = Store::decode($row['detail']);
-            $row['snapshot'] = Store::decode($row['snapshot']);
+            $row['snapshot'] = self::publicSnapshot(Store::decode($row['snapshot']));
         }
 
         return $rows;
+    }
+
+    private static function publicSnapshot(array $snapshot): array
+    {
+        if (isset($snapshot['quotes']['portfolio']) && is_array($snapshot['quotes']['portfolio'])) {
+            unset($snapshot['quotes']['portfolio']['digest'], $snapshot['quotes']['portfolio']['after']);
+        }
+
+        return $snapshot;
     }
 
     public function csv(array $filters): string

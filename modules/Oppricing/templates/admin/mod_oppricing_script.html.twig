@@ -341,8 +341,13 @@
             section.append(el('p','Wholesale ' + currency(snap.cost?.amount,snap.cost?.currency) +
                 ' · Catalogue field ' + currency(d.new,code)));
             termTable(section,'Term totals',calculation,code);
+            let quotes = snap.quotes;
+            if (quotes?.portfolio) {
+                const {digest,after,...portfolio} = quotes.portfolio;
+                quotes = {...quotes,portfolio};
+            }
             const evidence = el('details');
-            evidence.append(el('summary','Calculation evidence'),el('pre',JSON.stringify({cost:snap.cost, quotes:snap.quotes,
+            evidence.append(el('summary','Calculation evidence'),el('pre',JSON.stringify({cost:snap.cost,quotes,
                 rate:snap.exchange,terms:snap.terms,calculation,rule:snap.rule},null,2)));
             section.append(evidence);
             body.append(section);
