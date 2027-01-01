@@ -22,6 +22,8 @@ Use the configured account and its test mode. API origins are restricted to offi
 
 The existing daily pricing mechanism must be off for the selected registrar. A manual refresh only proposes changes. The pricing job never creates a domain, changes a registrar assignment, activates a TLD, edits an agreement or rewrites a stored invoice.
 
+Provider cooldowns apply to the registrar account and environment across configuration revisions. Cap each delay at one hour from the failed run, including deadlines saved by older versions. Test that short delays survive settings changes and that expired delays stay inactive.
+
 ## Qualification
 
 Run the [isolated tests](tests/README.md) and compare the [compatibility boundaries](COMPATIBILITY.md) on every targeted release. Verify the downloaded installer on a fresh release copy, compare original core hashes after uninstall and rebuild both archives from clean source. Confirm provider behaviour using an approved sandbox account. The [release checklist](RELEASE-CHECKLIST.md) separates packaging checks from live-site acceptance.

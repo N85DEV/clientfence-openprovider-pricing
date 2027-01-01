@@ -34,10 +34,11 @@ final class Scan
             }
             $identity = [$s['account'], (int) $s['sandbox']];
             $now = time();
+            // A settings save must not reset throttling. Bound each legacy delay at its original failure.
             $retry = (int) $db->fetchOne(
-                'SELECT MAX(retry_after) FROM oppricing_run
-                 WHERE revision=? AND account=? AND sandbox=? AND retry_after>? AND retry_after<=?',
-                [$s['revision'], ...$identity, $now, $now + RetryLater::MAX_SECONDS]
+                'SELECT MAX(LEAST(retry_after, COALESCE(finished, started) + ?))
+                 FROM oppricing_run WHERE account=? AND sandbox=? AND retry_after>?',
+                [RetryLater::MAX_SECONDS, ...$identity, $now]
             );
             if ($retry > $now) {
                 return ['status' => 'failed', 'message' => 'Provider rate limit. Retry after ' . gmdate('Y-m-d H:i:s', $retry) . ' UTC.'];

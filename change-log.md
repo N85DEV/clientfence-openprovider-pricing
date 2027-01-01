@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Cap provider retry delays at one hour. Apply the cap to existing deadlines from the original failure time and preserve valid cooldowns across settings changes.
+
 ## 0.1.1
 
 - Identify N85 DEV as the module author and link to the project.
