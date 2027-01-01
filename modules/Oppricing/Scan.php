@@ -33,8 +33,14 @@ final class Scan
                 throw new \InvalidArgumentException('A scheduled run is already in progress.');
             }
             $identity = [$s['account'], (int) $s['sandbox']];
-            $retry = (int) $db->fetchOne('SELECT MAX(retry_after) FROM oppricing_run WHERE account=? AND sandbox=?', $identity);
-            if ($retry > time()) {
+            $now = time();
+            // A settings save must not reset throttling. Bound each legacy delay at its original failure.
+            $retry = (int) $db->fetchOne(
+                'SELECT MAX(LEAST(retry_after, COALESCE(finished, started) + ?))
+                 FROM oppricing_run WHERE account=? AND sandbox=? AND retry_after>?',
+                [RetryLater::MAX_SECONDS, ...$identity, $now]
+            );
+            if ($retry > $now) {
                 return ['status' => 'failed', 'message' => 'Provider rate limit. Retry after ' . gmdate('Y-m-d H:i:s', $retry) . ' UTC.'];
             }
             if (!$running) {

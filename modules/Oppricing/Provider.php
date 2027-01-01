@@ -155,7 +155,7 @@ final class Provider
             CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$retry): int {
                 if (stripos($line, 'Retry-After:') === 0) {
                     $value = trim(substr($line, 12));
-                    $retry = ctype_digit($value) ? (int) $value : max(0, (strtotime($value) ?: time() + 60) - time());
+                    $retry = RetryLater::delay($value);
                 }
 
                 return strlen($line);

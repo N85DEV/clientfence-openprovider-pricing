@@ -23,6 +23,8 @@ Check the selected account, environment, mode, most recent run status and last c
 
 The hook starts a scheduled attempt at most once per 24 hours per registrar and environment, including after a settings edit. It resumes work in short slices using the existing ClientFence cron. A manual request continues from the browser and can be resumed by another tick while scheduling is enabled. The original actor is retained. A manually started run never becomes an automatic publish. A long individual HTTP call can outlast a slice. Allow sufficient PHP and proxy timeouts and ensure the portfolio fits inside the freshness window.
 
+A provider cooldown pauses manual and scheduled requests for the same registrar account and environment, even after a settings save. Wait until the earlier of the provider deadline and one hour after the failed run finished. Older records without a finish time use the run start. Historical messages may show the original, longer deadline. The daily schedule still applies after the cooldown expires.
+
 The module holds a database advisory lock per installation for each slice, settings change and decision. Price applications use transactional row locks and validated read-back. No transaction spans provider calls. Keep the database session on a single server and connection. Avoid transaction-pooling middleware which loses session locks.
 
 ## Troubleshooting and recovery

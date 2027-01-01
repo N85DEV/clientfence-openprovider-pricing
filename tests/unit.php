@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use ClientFence\Mod\Oppricing\{Catalogue, Decimal, Engine, Host, Planner, Policy, Provider};
+use ClientFence\Mod\Oppricing\{Catalogue, Decimal, Engine, Host, Planner, Policy, Provider, RetryLater};
 
 require __DIR__ . '/fixtures.php';
 foreach (['Decimal', 'Engine', 'Policy', 'Catalogue', 'RetryLater', 'Provider', 'Renewals', 'Host', 'Planner'] as $class) {
@@ -67,6 +67,18 @@ foreach ([1, 2, 9, 25, 39, 49, 87, 99, 100, 101, 342, 999, 1000, 10001] as $cost
         }
     }
 }
+
+$t->same(90, RetryLater::delay('90'), 'short numeric retry preserved');
+$shortDate = RetryLater::delay(gmdate('D, d M Y H:i:s \G\M\T', time() + 90));
+$t->same(true, $shortDate >= 89 && $shortDate <= 90, 'short date retry preserved');
+$t->same(RetryLater::MAX_SECONDS, RetryLater::delay((string) PHP_INT_MAX), 'numeric retry capped');
+$t->same(RetryLater::MAX_SECONDS,
+    RetryLater::delay(gmdate('D, d M Y H:i:s \G\M\T', time() + RetryLater::MAX_SECONDS + 86400)), 'date retry capped');
+$t->same(60, RetryLater::delay('not an HTTP date'), 'malformed retry fallback preserved');
+$started = time();
+$bounded = new RetryLater(PHP_INT_MAX);
+$t->same(true, $bounded->until >= $started + RetryLater::MAX_SECONDS
+    && $bounded->until <= time() + RetryLater::MAX_SECONDS, 'persistent retry capped');
 
 $wire = fakeProvider(fixtureTransport([fixtureRow()]));
 $item = $wire->page(0)['items']['.example'];
