@@ -27,14 +27,14 @@ Verify the exact installer entry against a checksum obtained from the official r
 **Linux**
 
 ```sh
-grep '  Oppricing-0\.1\.0\.zip$' SHA256SUMS | sha256sum --check -
+grep '  Oppricing-0\.1\.1\.zip$' SHA256SUMS | sha256sum --check -
 unzip -Z1 Oppricing-0.1.1.zip
 ```
 
 **macOS**
 
 ```sh
-grep '  Oppricing-0\.1\.0\.zip$' SHA256SUMS | shasum -a 256 --check
+grep '  Oppricing-0\.1\.1\.zip$' SHA256SUMS | shasum -a 256 --check
 unzip -Z1 Oppricing-0.1.1.zip
 ```
 
@@ -42,7 +42,7 @@ unzip -Z1 Oppricing-0.1.1.zip
 
 ```powershell
 $zip = 'Oppricing-0.1.1.zip'
-$line = @(Get-Content -LiteralPath '.\SHA256SUMS' | Where-Object { $_ -match '^[0-9a-f]{64}  Oppricing-0\.1\.0\.zip$' })
+$line = @(Get-Content -LiteralPath '.\SHA256SUMS' | Where-Object { $_ -match '^[0-9a-f]{64}  Oppricing-0\.1\.1\.zip$' })
 if ($line.Count -ne 1 -or (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $line[0].Substring(0, 64)) {
     throw 'Installer checksum missing or incorrect.'
 }

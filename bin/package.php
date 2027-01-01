@@ -29,7 +29,7 @@ $paths = array_map(static fn ($path) => $module . $path, $files);
 $source = [
     ...$paths, '.gitattributes', '.gitignore', 'bin/package.php', 'README.md', 'INSTALL.md', 'CONFIGURATION.md', 'PRICING.md',
     'COMPATIBILITY.md', 'UNINSTALL.md', 'RELEASE-CHECKLIST.md', 'change-log.md', 'plan.md', 'runbook.md',
-    'tests/README.md', 'tests/prepare.php', 'tests/native.sh', 'tests/fixtures.php', 'tests/integration.php', 'tests/sandbox.php',
+    'tests/README.md', 'tests/prepare.php', 'tests/release.php', 'tests/native.sh', 'tests/fixtures.php', 'tests/integration.php', 'tests/sandbox.php',
     'tests/unit.php', 'tests/impact.php', 'tests/ui.cjs', 'tests/checkout-guard.php',
 ];
 $archives = [

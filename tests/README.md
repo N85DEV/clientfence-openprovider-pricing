@@ -10,6 +10,7 @@ Run from the source root with 64-bit PHP 8.3 or later, BCMath, cURL, Intl, JSON 
 find modules tests bin -name '*.php' -print0 | xargs -0 -n1 php -l
 php tests/unit.php
 php bin/package.php
+php tests/release.php
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
