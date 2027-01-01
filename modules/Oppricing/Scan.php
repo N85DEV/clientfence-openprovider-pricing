@@ -146,7 +146,7 @@ final class Scan
                 }
             }
             if (Policy::lock($tld, $settings, 'renew') === '' && isset($quotes['renew:1'])
-                && Renewals::advance($db, $provider, $tld, $quotes)) {
+                && Renewals::advance($db, $provider, $tld, $quotes, $settings['scope'])) {
                 $db->update('oppricing_work', ['evidence' => Store::encode($quotes)], $key);
 
                 return true;

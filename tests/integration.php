@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Destructive ONLY to the temporary lab module and SQL fixtures. Requires a dedicated local database,
  * freshly seeded with upstream structure.sql and content.sql. Never point this at an installed business site.
  */
-use ClientFence\Mod\Oppricing\{Catalogue, Dashboard, Decisions, Engine, Host, Policy, Scan, Service, Store};
+use ClientFence\Mod\Oppricing\{Catalogue, Dashboard, Decisions, Engine, Host, Policy, Renewals, Scan, Service, Store};
 
 if (PHP_SAPI !== 'cli' || getenv('OPPRICING_DISPOSABLE') !== 'yes' || !is_file('config.php')
     || is_dir('install') || !is_file('modules/Oppricing/manifest.json')) {
@@ -192,9 +192,18 @@ $t->same(1, $call('dashboard', ['status' => 'new'])['total'], 'new review candid
 $t->same(0, (int) $db->fetchOne("SELECT COUNT(*) FROM tld WHERE tld='.candidate'"), 'no TLD creation');
 $t->same('13.50', Store::decode($find('register')['detail'])['new'], 'proposed price');
 $t->same(true, str_contains($call('export'), '.example,register'), 'CSV');
-$t->same(3, count($call('history', ['tld' => '.example'])), 'proposal audit');
-$t->same(false, str_contains(json_encode($call('history', ['tld' => '.example'])), 'synthetic-owned'), 'no renewal names in evidence');
-$t->same(1, Store::decode($find('renew')['detail'])['quotes']['portfolio']['checked'], 'existing name verified');
+$history = $call('history', ['tld' => '.example']);
+$t->same(3, count($history), 'proposal audit');
+$t->same(false, str_contains(json_encode($history), 'synthetic-owned'), 'no renewal names in evidence');
+$renewalHistory = array_values(array_filter($history, static fn ($event) => $event['operation'] === 'renew'))[0]['snapshot'];
+$t->same(false, isset($renewalHistory['quotes']['portfolio']['digest']) || isset($renewalHistory['quotes']['portfolio']['after']),
+    'history omits renewal digest and cursor');
+$t->same(1, $renewalHistory['quotes']['portfolio']['checked'], 'history retains renewal count');
+$renewal = Store::decode($find('renew')['detail']);
+$t->same(64, strlen($renewal['quotes']['portfolio']['digest']), 'keyed renewal evidence retained internally');
+$t->same(1, $renewal['quotes']['portfolio']['checked'], 'existing name verified');
+$t->rejects(fn () => Renewals::verify($db, '.example', $renewal['quotes'], 'not-the-server-scope'),
+    'renewal evidence rejects another key', InvalidArgumentException::class);
 $other = \ClientFence\Doctrine\DriverManagerFactory::getConnection();
 $mutex = 'oppricing:' . substr(hash('sha256', $config['db']['name']), 0, 40);
 $t->same(1, (int) $other->fetchOne('SELECT GET_LOCK(?,0)', [$mutex]), 'second connection exclusive lock');

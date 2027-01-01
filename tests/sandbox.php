@@ -27,6 +27,7 @@ try {
     }
     $host = new Host($di);
     $settings = $host->account((int) $id, true) + Policy::initial();
+    $settings['scope'] = bin2hex(random_bytes(16));
     $reader = $host->provider($settings);
     $context = $host->context();
     $names = $db->fetchFirstColumn('SELECT tld FROM tld WHERE tld_registrar_id=? AND active=1 ORDER BY tld', [$id]);
@@ -64,7 +65,7 @@ try {
         // This test never sends an existing domain name, even to a sandbox.
         $hasNames = $db->fetchOne('SELECT COUNT(*) FROM service_domain WHERE tld IN (?,?)', [$name, substr($name, 1)]);
         if (!$hasNames) {
-            Renewals::advance($db, $reader, $tld, $evidence);
+            Renewals::advance($db, $reader, $tld, $evidence, $settings['scope']);
         }
         $needs = Planner::needs($tld, $item, $settings);
         foreach (Catalogue::OPS as $op) {

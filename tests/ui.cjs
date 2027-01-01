@@ -30,7 +30,8 @@ const model = {
 if (settingsEntry === 'denied') model.permissions.configure=false;
 const respond = {
     dashboard:model,configure:true,approve:1,sync:{status:'ready'},calculate:{price:'13.50',profit:'1.46',margin:'10.81',payment:'0.54',processing:'1.50'},
-    history:[{action:'applied',status:'applied',snapshot:{cost:{amount:example.cost,currency:'GBP'},calculation:{by_year:{1:example}}},operation:'register',actor:'staff:1',detail:example,id:8}],
+    history:[{action:'applied',status:'applied',snapshot:{cost:{amount:example.cost,currency:'GBP'},calculation:{by_year:{1:example}},
+        quotes:{portfolio:{done:true,reason:'',checked:1,after:42,digest:'customer-label-oracle'}}},operation:'register',actor:'staff:1',detail:example,id:8}],
     rollback_preview:{event:8,tld:example.tld,operation:'register',old:'13.50',new:'10.00',currency:'GBP',risk:{reason:'Below cost',by_year:{1:{price:'10.00',profit:'-1.90',margin:'-19.00',below_cost:true}},
         registration_impact:{by_year:{2:{price:'11.00',profit:'-10.00',below_cost:true}}}}}
 };
@@ -76,6 +77,9 @@ const action = name => [...$('dialog-body').querySelectorAll('button')].find(n =
     await click($('rows').querySelector('button'));
     assert.match($('dialog-body').textContent,/Term totals in GBP/);
     assert.ok($('dialog-body').querySelector('details details pre'));
+    const evidence = $('dialog-body').querySelector('details details pre').textContent;
+    assert.doesNotMatch(evidence,/customer-label-oracle|"after"/);
+    assert.match(evidence,/"checked": 1/);
     await click(action('Preview rollback'));
     assert.equal($('dialog-body').querySelectorAll('table').length,2);
     assert.match($('dialog-body').textContent,/Affected registration totals/);
