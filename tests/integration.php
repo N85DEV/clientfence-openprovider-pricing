@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Destructive ONLY to the temporary lab module and SQL fixtures. Requires a dedicated local database,
  * freshly seeded with upstream structure.sql and content.sql. Never point this at an installed business site.
  */
-use ClientFence\Mod\Oppricing\{Catalogue, Dashboard, Decisions, Engine, Host, Policy, Scan, Service, Store};
+use ClientFence\Mod\Oppricing\{Catalogue, Dashboard, Decisions, Engine, Host, Policy, RetryLater, Scan, Service, Store};
 
 if (PHP_SAPI !== 'cli' || getenv('OPPRICING_DISPOSABLE') !== 'yes' || !is_file('config.php')
     || is_dir('install') || !is_file('modules/Oppricing/manifest.json')) {
@@ -324,12 +324,23 @@ $outage = new Scan($store, fakeProvider(fn () => [503, '', null]));
 $t->same('failed', $outage->tick(1, null, $store->state()['revision'])['status'], 'downtime');
 $t->same($beforeFailure, $price(), 'outage preserves retail');
 $t->same(true, $mail->sent > 0, 'staff alert to stub');
+$backoffStarted = time();
+$hostileBackoff = new Scan($store, fakeProvider(fn () => [429, '', PHP_INT_MAX]));
+$t->same('failed', $hostileBackoff->tick(1, null, $store->state()['revision'])['status'], 'hostile back-off');
+$failed = $store->last($store->state()['revision']);
+$storedBackoff = (int) $failed['retry_after'];
+$t->same(true, $storedBackoff >= $backoffStarted + RetryLater::MAX_SECONDS
+    && $storedBackoff <= time() + RetryLater::MAX_SECONDS, 'stored back-off capped');
+$db->update('oppricing_run', ['retry_after' => time() + 2147483647], ['id' => $failed['id']]);
+$t->same('ready', $refresh()['status'], 'legacy excessive back-off ignored');
 $throttled = new Scan($store, fakeProvider(fn () => [429, '', 90]));
 $t->same('failed', $throttled->tick(1, null, $store->state()['revision'])['status'], 'long back-off');
 $attempts = $db->fetchOne('SELECT COUNT(*) FROM oppricing_run');
 $t->same('failed', $refresh()['status'], 'manual request honours cooldown');
 $t->same($attempts, $db->fetchOne('SELECT COUNT(*) FROM oppricing_run'), 'no requests while throttled');
 $t->same($beforeFailure, $price(), 'throttle preserves retail');
+$save($global);
+$t->same('ready', $refresh()['status'], 'settings revision resets cooldown');
 $save(['kind' => 'stop']);
 $t->same('off', $scan->tick()['status'], 'Off mode');
 $event = new ClientFence\Event(null, 'onAfterAdminCronRun');
